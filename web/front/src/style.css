@@ -543,17 +543,15 @@ dd {
   text-align: center;
 }
 
-/* Desktop QR */
+/* Download page QR */
 
 .sf-qr {
-  position: fixed;
-  top: 18px;
-  right: 18px;
-  z-index: 20;
-  display: none;
+  display: flex;
   flex-direction: column;
   align-items: center;
+  align-self: center;
   gap: 8px;
+  margin: 0 var(--gutter) 32px;
   padding: 10px 10px 10px;
   border-radius: 20px;
   background: var(--surface);
@@ -567,12 +565,6 @@ dd {
   height: 132px;
   border-radius: 12px;
   background: #fff;
-}
-
-@media (min-width: 1000px) {
-  .sf-qr {
-    display: flex;
-  }
 }
 
 /* States */
