@@ -68,7 +68,6 @@ const App = {
     const loading = ref(true)
     const error = ref('')
     const installing = ref(false)
-    const udidBound = reactive<Record<string, boolean>>({})
     const disableBindDevice = computed(() => productData.value?.disable_bind_device === true)
     const selectedReleaseByVariant = reactive<Record<string, ReleaseItem | null>>({})
     const clientPlatform = detectClientPlatform()
@@ -121,17 +120,10 @@ const App = {
     function getVariantAction(variant: VariantItem, release: ReleaseItem | null) {
       if (!release) return { type: 'disabled', href: '#', label: t.value.actions.unavailable }
       if (variant.platform === 'ios') {
-        if (disableBindDevice.value || udidBound[variant.id]) {
-          return {
-            type: 'install',
-            href: release.actions?.ios_install || '',
-            label: installing.value ? t.value.actions.installing : t.value.actions.install
-          }
-        }
         return {
-          type: 'bind',
-          href: `/udid/profile.mobileconfig?variant=${encodeURIComponent(variant.id)}`,
-          label: t.value.actions.bindDevice
+          type: 'install',
+          href: release.actions?.ios_install || '',
+          label: installing.value ? t.value.actions.installing : t.value.actions.install
         }
       }
       return {
@@ -141,48 +133,11 @@ const App = {
       }
     }
 
-    function getCookie(name: string): string | null {
-      const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
-      return match ? match[2] : null
-    }
-
-    async function fetchUDIDStatuses() {
-      if (disableBindDevice.value) return
-      const variants = productData.value?.variants || []
-      const iosVariants = variants.filter((variant) => variant.platform === 'ios')
-      if (iosVariants.length === 0) return
-
-      const urlParams = new URLSearchParams(location.search)
-      if (urlParams.get('udid_bound') === '1') {
-        const boundVariantID = urlParams.get('variant')
-        if (boundVariantID) {
-          udidBound[boundVariantID] = true
-        } else {
-          iosVariants.forEach((variant) => {
-            udidBound[variant.id] = true
-          })
-        }
-        urlParams.delete('udid_bound')
-        urlParams.delete('variant')
-        const nextURL = urlParams.toString() ? `${location.pathname}?${urlParams}` : location.pathname
-        history.replaceState(null, '', nextURL)
-        return
-      }
-
-      const nonce = getCookie('udid_nonce')
-      await Promise.all(iosVariants.map(async (variant) => {
-        try {
-          const params = new URLSearchParams()
-          if (nonce) params.set('nonce', nonce)
-          params.set('variant', variant.id)
-          const res = await fetch(`/udid/status?${params}`, { cache: 'no-store' })
-          const payload = await res.json()
-          udidBound[variant.id] = !!payload?.data?.bound
-        } catch {
-          udidBound[variant.id] = false
-        }
-      }))
-    }
+    const udidProfileURL = computed(() => {
+      const variant = currentVariant.value
+      if (disableBindDevice.value || variant?.platform !== 'ios') return ''
+      return `/udid/profile.mobileconfig?variant=${encodeURIComponent(variant.id)}`
+    })
 
     async function fetchData() {
       const selectedReleaseID = new URLSearchParams(location.search).get('r')
@@ -218,7 +173,6 @@ const App = {
       loading.value = false
       await nextTick()
       await renderQRCode()
-      await fetchUDIDStatuses()
     }
 
     function refreshProduct(): Promise<void> {
@@ -315,11 +269,6 @@ const App = {
         setTimeout(() => { installing.value = false }, 10000)
         return
       }
-      if (action.type === 'bind') {
-        trackAction(variant, release, action.href)
-        location.href = action.href
-        return
-      }
       trackAction(variant, release, action.href)
       location.href = action.href
     }
@@ -379,6 +328,16 @@ const App = {
     }
 
     onMounted(async () => {
+      const url = new URL(location.href)
+      if (url.searchParams.get('udid_bound') === '1') {
+        const boundVariantID = url.searchParams.get('variant')
+        if (boundVariantID) {
+          selectedVariantID.value = boundVariantID
+        }
+        url.searchParams.delete('udid_bound')
+        url.searchParams.delete('variant')
+        history.replaceState(history.state, '', url)
+      }
       document.addEventListener('visibilitychange', handleVisibilityChange)
       window.addEventListener('pageshow', handlePageShow)
       await refreshProduct()
@@ -414,6 +373,8 @@ const App = {
       showingLatest,
       sortedVariants,
       t,
+      trackAction,
+      udidProfileURL,
       versionLabel
     }
   },
@@ -466,11 +427,10 @@ const App = {
             :disabled="getVariantAction(currentVariant, currentRelease).type === 'disabled'"
             @click="handleAction(currentVariant, currentRelease)"
           >
-            <span v-html="getVariantAction(currentVariant, currentRelease).type === 'bind' ? icons.device : icons.download"></span>
+            <span v-html="icons.download"></span>
             {{ getVariantAction(currentVariant, currentRelease).label }}
           </button>
-          <p v-if="getVariantAction(currentVariant, currentRelease).type === 'bind'" class="sf-hint">{{ t.variant.iosHint }}</p>
-          <p v-else-if="currentVariant.platform === 'ios' && isIOSNonSafari" class="sf-hint">{{ t.variant.safariHint }}</p>
+          <p v-if="currentVariant.platform === 'ios' && isIOSNonSafari" class="sf-hint">{{ t.variant.safariHint }}</p>
         </div>
       </section>
 
@@ -544,6 +504,16 @@ const App = {
             <div class="sf-info-row">
               <dt>{{ t.info.identifier }}</dt>
               <dd class="sf-mono">{{ currentVariant.identifier }}</dd>
+            </div>
+            <div v-if="udidProfileURL" class="sf-info-row">
+              <dt>UDID</dt>
+              <dd>
+                <a
+                  class="sf-pill-button"
+                  :href="udidProfileURL"
+                  @click="trackAction(currentVariant, currentRelease, udidProfileURL)"
+                >{{ t.actions.downloadUDIDProfile }}</a>
+              </dd>
             </div>
             <div v-if="currentVariant.arch" class="sf-info-row">
               <dt>{{ t.info.architecture }}</dt>

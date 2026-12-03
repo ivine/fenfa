@@ -35,7 +35,7 @@ const translations = {
       install: '安装',
       installing: '正在安装...',
       download: '下载',
-      bindDevice: '绑定设备',
+      downloadUDIDProfile: '下载 UDID 采集描述文件',
       scan: '扫码安装',
       unavailable: '暂不可用'
     },
@@ -64,9 +64,8 @@ const translations = {
     },
     variant: {
       version: '版本',
-      iosHint: 'iOS 首次安装前需要先绑定当前设备 UDID。',
       safariHint: '请在 Safari 中打开此页面以安装应用。',
-      iosFooter: '只有在签名 Apple 账号中注册过的设备才能安装 iOS 构建。'
+      iosFooter: 'Ad Hoc 签名的 iOS 版本仅适用于其描述文件中已授权的设备。'
     },
     time: {
       justNow: '刚刚',
@@ -107,7 +106,7 @@ const translations = {
       install: 'Install',
       installing: 'Installing...',
       download: 'Download',
-      bindDevice: 'Register Device',
+      downloadUDIDProfile: 'Download UDID collection profile',
       scan: 'Scan to install',
       unavailable: 'Unavailable'
     },
@@ -136,9 +135,8 @@ const translations = {
     },
     variant: {
       version: 'Version',
-      iosHint: 'Register this iPhone once before the first install.',
       safariHint: 'Open this page in Safari to install. Other browsers cannot install apps.',
-      iosFooter: 'iOS builds install only on devices registered to the signing Apple account.'
+      iosFooter: 'Ad Hoc iOS builds install only on devices authorized by their provisioning profile.'
     },
     time: {
       justNow: 'Just now',
