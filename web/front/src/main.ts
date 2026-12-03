@@ -144,7 +144,11 @@ const App = {
       const endpoint = `/api/products/${resourceID}`
       const res = await fetch(endpoint + (selectedReleaseID ? `?r=${encodeURIComponent(selectedReleaseID)}` : ''), { cache: 'no-store' })
       if (res.status === 401) {
-        location.replace('/catalog')
+        const query = new URLSearchParams({ product: resourceID })
+        const platformID = currentVariant.value?.id || selectedVariantID.value
+        if (platformID) query.set('platform_id', platformID)
+        if (selectedReleaseID) query.set('r', selectedReleaseID)
+        location.replace(`/catalog?${query}`)
         return
       }
       const payload = await res.json()
@@ -168,6 +172,13 @@ const App = {
         const preferredID = selectedReleaseByVariant[variant.id]?.id || selectedReleaseID
         const preferred = variant.releases.find((release) => release.id === preferredID) || variant.latest_release || variant.releases[0] || null
         selectedReleaseByVariant[variant.id] = preferred
+      }
+
+      if (!selectedVariantID.value && selectedReleaseID) {
+        const releaseVariant = productData.value.variants.find((variant) =>
+          variant.releases.some((release) => release.id === selectedReleaseID)
+        )
+        if (releaseVariant) selectedVariantID.value = releaseVariant.id
       }
 
       loading.value = false

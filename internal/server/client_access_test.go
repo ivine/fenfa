@@ -108,12 +108,33 @@ func clientLogin(t *testing.T, g *gin.Engine) *http.Cookie {
 }
 
 func TestClientPasswordProtectsPagesAndAPIs(t *testing.T) {
-	g, _, _ := clientTestSetup(t, "test-client-password")
-	for _, path := range []string{"/products/prd_client", "/products/client-product", "/apps/legacy", "/d/rel_ios", "/ios/rel_ios/manifest.plist", "/udid/profile.mobileconfig"} {
+	g, db, _ := clientTestSetup(t, "test-client-password")
+	if err := db.Model(&store.Variant{}).Where("id = ?", "var_ios").Update("legacy_app_id", "legacy").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/d/rel_ios", "/ios/rel_ios/manifest.plist", "/udid/profile.mobileconfig"} {
 		w := clientRequest(g, "GET", path, "", nil)
 		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/catalog" || strings.Contains(w.Body.String(), "Client Product") {
 			t.Fatalf("unprotected page %s: %d %s", path, w.Code, w.Body.String())
 		}
+	}
+	for path, want := range map[string]string{
+		"/apps/legacy?r=rel_ios":                                 "/catalog?app=legacy&r=rel_ios",
+		"/products/prd_client":                                   "/catalog?product=prd_client",
+		"/products/client-product":                               "/catalog?product=client-product",
+		"/products/client-product?platform_id=var_ios":           "/catalog?platform_id=var_ios&product=client-product",
+		"/products/client-product?r=rel_ios":                     "/catalog?product=client-product&r=rel_ios",
+		"/products/client-product?platform_id=var_ios&r=rel_ios": "/catalog?platform_id=var_ios&product=client-product&r=rel_ios",
+		"/products/client-product?udid_bound=1&variant=var_ios":  "/catalog?platform_id=var_ios&product=client-product",
+	} {
+		w := clientRequest(g, "GET", path, "", nil)
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != want || strings.Contains(w.Body.String(), "Client Product") {
+			t.Fatalf("expected %s to redirect to %q, got %d %q", path, want, w.Code, w.Header().Get("Location"))
+		}
+	}
+	legacyPage := clientRequest(g, "GET", "/apps/legacy?r=rel_ios", "", clientLogin(t, g))
+	if want := "/products/client-product?r=rel_ios"; legacyPage.Code != http.StatusMovedPermanently || legacyPage.Header().Get("Location") != want {
+		t.Fatalf("expected authenticated legacy route to redirect to %q, got %d %q", want, legacyPage.Code, legacyPage.Header().Get("Location"))
 	}
 	for _, path := range []string{"/api/products", "/api/products/prd_client", "/api/products/slug/client-product", "/api/apps/legacy", "/udid/status", "/icon/products/prd_client", "/icon/legacy"} {
 		w := clientRequest(g, "GET", path, "", nil)

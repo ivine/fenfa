@@ -24,6 +24,23 @@ export default {
     const submitting = ref(false)
     const loginError = ref('')
 
+    async function openCatalog() {
+      const query = new URLSearchParams(location.search)
+      const product = query.get('product')
+      const app = query.get('app') || ''
+      if (product || app) {
+        const path = product ? `/products/${encodeURIComponent(product)}` : `/apps/${encodeURIComponent(app)}`
+        const destination = new URL(path, location.origin)
+        for (const key of ['platform_id', 'r']) {
+          const value = query.get(key)
+          if (value) destination.searchParams.set(key, value)
+        }
+        location.replace(destination.href)
+        return
+      }
+      await loadProducts()
+    }
+
     async function initialize() {
       loading.value = true
       error.value = ''
@@ -33,7 +50,7 @@ export default {
         if (!response.ok || !payload.ok) throw new Error('session unavailable')
         authEnabled.value = payload.data.enabled === true
         needsLogin.value = authEnabled.value && !payload.data.authenticated
-        if (!needsLogin.value) await loadProducts()
+        if (!needsLogin.value) await openCatalog()
       } catch {
         error.value = t.value.error.loadFailed
       } finally {
@@ -80,7 +97,7 @@ export default {
         }
         password.value = ''
         needsLogin.value = false
-        await loadProducts()
+        await openCatalog()
       } catch {
         loginError.value = t.value.auth.loginFailed
       } finally {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -54,7 +55,27 @@ func (a *ClientAccess) RequirePage() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		clientNoStore(c)
 		if !a.authenticated(c) {
-			c.Redirect(http.StatusSeeOther, "/catalog")
+			target := "/catalog"
+			query := url.Values{}
+			if product := c.Param("productID"); product != "" {
+				query.Set("product", product)
+			} else if app := c.Param("appID"); app != "" {
+				query.Set("app", app)
+			}
+			if len(query) > 0 {
+				platform := c.Query("platform_id")
+				if variant := c.Query("variant"); c.Query("udid_bound") == "1" && variant != "" {
+					platform = variant
+				}
+				if platform != "" {
+					query.Set("platform_id", platform)
+				}
+				if release := c.Query("r"); release != "" {
+					query.Set("r", release)
+				}
+				target += "?" + query.Encode()
+			}
+			c.Redirect(http.StatusSeeOther, target)
 			c.Abort()
 			return
 		}

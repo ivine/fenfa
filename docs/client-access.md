@@ -1,6 +1,6 @@
 # Client catalog and password login
 
-The homepage `/` lists all published products. Each card opens `/products/<slug>`; the All products link on the product page returns to the catalog. Unpublished products and platforms are excluded from the catalog.
+The client catalog at `/catalog` lists all published products. Each card opens `/products/<slug>`; the All products link on the product page returns to the catalog. Unpublished products and platforms are excluded from the catalog.
 
 ## Enabling password login
 
@@ -16,7 +16,7 @@ If the variable is absent, you can set `auth.client_password` in `config.json`. 
 
 ## Client behavior
 
-Visitors who open a product page without signing in are redirected to `/`, which displays the password form. After a successful login, the catalog appears and visitors can open any published product. The catalog includes a Sign out button.
+Visitors who open a product page without signing in are redirected to the password form at `/catalog`. After login, they return to that product with any platform (`platform_id`) and release (`r`) specified in the link. After login, legacy `/apps/<appID>` links redirect to the associated product page with HTTP 301, preserving any `r` and `platform_id` parameters. Visitors who sign in from the catalog see the product list and a Sign out button.
 
 Sessions last seven days and use the `fenfa_client_session` cookie with `HttpOnly`, `SameSite=Lax`, and `Secure` over HTTPS. The database stores only a hash of the random token, tied to the current password. Sessions survive restarts as long as the database and password are preserved. Signing out revokes the current session. Changing the password invalidates all previously issued sessions and download grants.
 
@@ -24,7 +24,7 @@ Use HTTPS in production. If TLS terminates at a reverse proxy, forward `X-Forwar
 
 ## Protected routes
 
-Protection covers `/products/*` and legacy `/apps/*` pages, client catalog and product APIs, icons, events, UDID profile and status requests, `/d/*` downloads, and iOS manifests at `/ios/*/manifest.plist`. Page requests without a session redirect to `/`; client APIs return HTTP 401. If a session expires while a product page is open, the client also redirects the visitor to `/`.
+Protection covers `/products/*` and legacy `/apps/*` pages, client catalog and product APIs, icons, events, UDID profile and status requests, `/d/*` downloads, and iOS manifests at `/ios/*/manifest.plist`. Page requests without a session redirect to `/catalog`. Client APIs return HTTP 401. If a session expires while a product page is open, the client sends the visitor to `/catalog` and retains the product, selected platform, and any release specified in the URL.
 
 The homepage, static UI assets, and `/healthz` remain accessible without signing in. The admin interface retains its independent authentication.
 
