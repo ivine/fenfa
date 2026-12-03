@@ -109,8 +109,10 @@ const App = {
       return !variant || currentRelease.value?.id === (variant.latest_release || variant.releases[0])?.id
     })
 
-    function selectVariant(variant: VariantItem) {
+    async function selectVariant(variant: VariantItem) {
       selectedVariantID.value = variant.id
+      await nextTick()
+      await renderQRCode()
     }
 
     function getSelectedRelease(variant: VariantItem): ReleaseItem | null {
@@ -333,11 +335,6 @@ const App = {
       return (variant.installer_type || defaults[variant.platform] || '').toUpperCase()
     }
 
-    function shortActionLabel(variant: VariantItem, release: ReleaseItem) {
-      const action = getVariantAction(variant, release)
-      return action.type === 'download' ? t.value.actions.download : t.value.actions.install
-    }
-
     onMounted(async () => {
       const url = new URL(location.href)
       if (url.searchParams.get('udid_bound') === '1') {
@@ -381,7 +378,6 @@ const App = {
       platformLabel,
       productData,
       selectVariant,
-      shortActionLabel,
       showingLatest,
       sortedVariants,
       t,
@@ -494,7 +490,6 @@ const App = {
                   <p class="sf-build-meta"><span :title="formatFullDate(release.created_at)">{{ formatTime(release.created_at) }}</span><template v-if="release.build"> · {{ t.stats.build }} {{ release.build }}</template></p>
                   <p class="sf-build-title">{{ t.variant.version }} {{ release.version }}</p>
                 </div>
-                <button type="button" class="sf-pill-button" @click="handleAction(currentVariant, release)">{{ shortActionLabel(currentVariant, release) }}</button>
               </div>
               <p v-if="release.changelog" class="sf-notes sf-notes-small">{{ release.changelog }}</p>
               <p class="sf-build-footer">
@@ -546,7 +541,7 @@ const App = {
       <p v-if="currentVariant?.platform === 'ios'" class="sf-footer-note">{{ t.variant.iosFooter }}</p>
     </main>
 
-    <aside v-if="productData && !loading && !error" class="sf-qr" aria-hidden="true">
+    <aside v-if="productData && !loading && !error && currentRelease" class="sf-qr" aria-hidden="true">
       <canvas id="qrCanvas" width="132" height="132"></canvas>
       <span>{{ t.actions.scan }}</span>
     </aside>
