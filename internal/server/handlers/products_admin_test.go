@@ -13,6 +13,7 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
+	"github.com/openprx/fenfa/internal/config"
 	"github.com/openprx/fenfa/internal/store"
 )
 
@@ -126,7 +127,7 @@ func TestAdminGetProduct(t *testing.T) {
 	db := openAdminProductsTestDB(t)
 	product, variant := seedAdminProduct(t, db)
 
-	payload := performAdminJSONRequest(t, AdminGetProduct(db), http.MethodGet, "/admin/api/products/"+product.ID, gin.Params{
+	payload := performAdminJSONRequest(t, AdminGetProduct(db, &config.Config{}), http.MethodGet, "/admin/api/products/"+product.ID, gin.Params{
 		{Key: "productID", Value: product.ID},
 	}, nil)
 
@@ -142,6 +143,9 @@ func TestAdminGetProduct(t *testing.T) {
 	item := variants[0].(map[string]any)
 	if item["id"] != variant.ID {
 		t.Fatalf("expected variant id %q, got %v", variant.ID, item["id"])
+	}
+	if want := "http://example.com/products/" + product.Slug + "?platform_id=" + variant.ID; item["download_page_url"] != want {
+		t.Fatalf("expected download page %q, got %v", want, item["download_page_url"])
 	}
 }
 

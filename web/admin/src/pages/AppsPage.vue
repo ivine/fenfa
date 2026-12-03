@@ -191,6 +191,24 @@
                               </div>
                             </div>
                           </div>
+
+                          <div class="variant-download">
+                            <template v-if="variant.download_page_url">
+                              <img
+                                v-if="variantQRCodes[variant.download_page_url]"
+                                class="variant-download-qr"
+                                :src="variantQRCodes[variant.download_page_url]"
+                                :alt="t.apps.downloadPageQR"
+                                width="112"
+                                height="112"
+                              />
+                              <a class="btn-ghost btn-ghost-sm variant-download-link" :href="variant.download_page_url">
+                                <Icon name="external-link" :size="13" />
+                                {{ t.apps.openDownloadPage }}
+                              </a>
+                            </template>
+                            <span v-else class="muted">{{ t.apps.downloadPageUnavailable }}</span>
+                          </div>
                         </article>
                       </div>
                     </div>
@@ -256,6 +274,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import QRCode from 'qrcode'
 import { useI18n } from '../i18n'
 import { useAuth } from '../composables/useAuth'
 import { useProducts } from '../composables/useProducts'
@@ -288,6 +307,23 @@ const toast = useToast()
 const confirm = useConfirmDialog()
 const localQuery = ref(productQuery.value)
 const activeProduct = ref<ProductDetail | null>(null)
+const variantQRCodes = ref<Record<string, string>>({})
+watch(activeProduct, async (detail, _, onCleanup) => {
+  let stale = false
+  onCleanup(() => { stale = true })
+  variantQRCodes.value = {}
+  for (const variant of detail?.variants || []) {
+    const url = variant.download_page_url
+    if (!url) continue
+    try {
+      const image = await QRCode.toDataURL(url, { width: 112, margin: 4 })
+      if (stale) return
+      variantQRCodes.value[url] = image
+    } catch {
+      if (stale) return
+    }
+  }
+})
 const activeProductId = ref('')
 const updatingProductId = ref('')
 const updatingVariantId = ref('')
@@ -835,6 +871,12 @@ async function updateProductPublished(product: ProductSummary, published: boolea
   margin-bottom: 14px;
 }
 
+.variant-head .status-dot {
+  flex-shrink: 0;
+  align-self: center;
+  white-space: nowrap;
+}
+
 .variant-head > div:first-child {
   min-width: 0;
 }
@@ -882,6 +924,7 @@ async function updateProductPublished(product: ProductSummary, published: boolea
   text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .variant-id-value {
@@ -925,6 +968,26 @@ async function updateProductPublished(product: ProductSummary, published: boolea
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.variant-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.variant-download-qr {
+  display: block;
+  border-radius: 6px;
+}
+
+.variant-download-link {
+  text-decoration: none;
 }
 
 /* Dropdown menu */

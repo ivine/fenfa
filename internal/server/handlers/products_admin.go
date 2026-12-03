@@ -3,6 +3,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/openprx/fenfa/internal/config"
 	"github.com/openprx/fenfa/internal/store"
 )
 
@@ -81,7 +83,7 @@ func AdminListProducts(db *gorm.DB) gin.HandlerFunc {
 	}
 }
 
-func AdminGetProduct(db *gorm.DB) gin.HandlerFunc {
+func AdminGetProduct(db *gorm.DB, cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		productID := c.Param("productID")
 
@@ -109,6 +111,8 @@ func AdminGetProduct(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		profileMap := loadProvisioningProfilesByVariantReleases(db, releaseMap)
+		domains := resolvePublicDomains(c, db, cfg)
+		productURL := strings.TrimRight(domains.Primary, "/") + "/products/" + url.PathEscape(productPathKey(product))
 		items := make([]gin.H, 0, len(variants))
 		for _, variant := range variants {
 			releases := make([]gin.H, 0, len(releaseMap[variant.ID]))
@@ -130,7 +134,7 @@ func AdminGetProduct(db *gorm.DB) gin.HandlerFunc {
 				}
 				releases = append(releases, item)
 			}
-			items = append(items, gin.H{
+			item := gin.H{
 				"id":             variant.ID,
 				"platform":       variant.Platform,
 				"identifier":     variant.Identifier,
@@ -142,7 +146,11 @@ func AdminGetProduct(db *gorm.DB) gin.HandlerFunc {
 				"published":      variant.Published,
 				"sort_order":     variant.SortOrder,
 				"releases":       releases,
-			})
+			}
+			if product.Published && variant.Published {
+				item["download_page_url"] = productURL + "?" + url.Values{"platform_id": {variant.ID}}.Encode()
+			}
+			items = append(items, item)
 		}
 
 		c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{

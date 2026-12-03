@@ -77,6 +77,9 @@ export default {
     variantId: '平台 ID',
     copyVariantId: '点击复制平台 ID（上传时使用的 platform_id）',
 
+    openDownloadPage: '打开下载页',
+    downloadPageQR: '下载页二维码',
+    downloadPageUnavailable: '产品和平台发布后可分享下载页。',
     qrCode: '二维码',
     qrFor: '二维码链接',
     qrHint: '可直接扫码在手机上打开。',

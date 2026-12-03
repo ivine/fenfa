@@ -91,7 +91,7 @@ func RegisterRoutes(g *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	admin.GET("/api/apps/:appID", handlers.AdminGetApp(db))
 	admin.GET("/api/products", handlers.AdminListProducts(db))
 	admin.POST("/api/products", handlers.AdminCreateProduct(db))
-	admin.GET("/api/products/:productID", handlers.AdminGetProduct(db))
+	admin.GET("/api/products/:productID", handlers.AdminGetProduct(db, cfg))
 	admin.PUT("/api/products/:productID", handlers.AdminUpdateProduct(db))
 	admin.POST("/api/products/:productID/variants", handlers.AdminCreateVariant(db))
 	admin.GET("/api/variants/:variantID/stats", handlers.AdminGetVariantStats(db))

@@ -77,6 +77,9 @@ export default {
     variantId: 'Platform ID',
     copyVariantId: 'Click to copy platform ID (platform_id for uploads)',
 
+    openDownloadPage: 'Open download page',
+    downloadPageQR: 'Download page QR code',
+    downloadPageUnavailable: 'Publish the product and platform to share the download page.',
     qrCode: 'QR Code',
     qrFor: 'QR for',
     qrHint: 'Scan to open on your phone.',

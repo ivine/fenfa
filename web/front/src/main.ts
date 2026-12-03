@@ -72,7 +72,7 @@ const App = {
     const selectedReleaseByVariant = reactive<Record<string, ReleaseItem | null>>({})
     const clientPlatform = detectClientPlatform()
     const pathParts = location.pathname.split('/').filter(Boolean)
-    const selectedVariantID = ref('')
+    const selectedVariantID = ref(new URLSearchParams(location.search).get('platform_id') || '')
     const heroTint = ref(defaultTint)
     const isIOSNonSafari = clientPlatform === 'ios' && /crios|fxios|edgios|opios|gsa\/|instagram|fban|fbav|line\/|micromessenger/i.test(navigator.userAgent)
     const resourceID = pathParts[1] || ''
@@ -333,6 +333,7 @@ const App = {
         const boundVariantID = url.searchParams.get('variant')
         if (boundVariantID) {
           selectedVariantID.value = boundVariantID
+          url.searchParams.set('platform_id', boundVariantID)
         }
         url.searchParams.delete('udid_bound')
         url.searchParams.delete('variant')
