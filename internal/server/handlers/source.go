@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -43,6 +44,7 @@ type altStoreApp struct {
 type altStoreAppVersion struct {
 	Version              string `json:"version"`
 	BuildVersion         string `json:"buildVersion"`
+	BuildNumber          string `json:"buildNumber"`
 	Date                 string `json:"date"`
 	LocalizedDescription string `json:"localizedDescription,omitempty"`
 	DownloadURL          string `json:"downloadURL"`
@@ -148,13 +150,15 @@ func sourceProductApps(db *gorm.DB, settings store.SystemSettings, product store
 			minOS = variant.MinOS
 		}
 		iconURL := sourceIconURL(product, domains.Primary, token)
+		subtitle, localizedDescription, versionDescription := sourceAppText(product.Description, release)
+		buildNumber := strconv.FormatInt(release.Build, 10)
 		apps = append(apps, altStoreApp{
 			Name: name, BundleIdentifier: bundleID, DeveloperName: settings.Organization,
-			Subtitle: product.Description, LocalizedDescription: product.Description,
+			Subtitle: subtitle, LocalizedDescription: localizedDescription,
 			IconURL: iconURL, TintColor: "#46D7D4", Category: "other",
 			Versions: []altStoreAppVersion{{
-				Version: release.Version, BuildVersion: strconv.FormatInt(release.Build, 10),
-				Date: release.CreatedAt.UTC().Format(time.RFC3339), LocalizedDescription: release.Changelog,
+				Version: release.Version, BuildVersion: buildNumber, BuildNumber: buildNumber,
+				Date: release.CreatedAt.UTC().Format(time.RFC3339), LocalizedDescription: versionDescription,
 				DownloadURL: clientauth.WithSubscriptionToken(domains.DownloadBase+"/d/"+release.ID, token),
 				Size:        release.SizeBytes, MinOSVersion: minOS,
 			}},
@@ -162,6 +166,24 @@ func sourceProductApps(db *gorm.DB, settings store.SystemSettings, product store
 		})
 	}
 	return apps
+}
+
+func sourceAppText(productDescription string, release store.Release) (string, string, string) {
+	var summary string
+	for _, line := range strings.Split(release.Changelog, "\n") {
+		if summary = strings.TrimSpace(line); summary != "" {
+			break
+		}
+	}
+	if summary == "" {
+		return productDescription, productDescription, productDescription
+	}
+	subtitle := "Build " + strconv.FormatInt(release.Build, 10) + " · " + summary
+	localizedDescription := "最新更新：\n" + release.Changelog
+	if productDescription != "" {
+		localizedDescription = productDescription + "\n\n" + localizedDescription
+	}
+	return subtitle, localizedDescription, release.Changelog
 }
 
 func sourceIconURL(product store.Product, primary, token string) string {
