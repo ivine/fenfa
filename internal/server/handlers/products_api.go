@@ -176,18 +176,7 @@ func findProductForRequest(db *gorm.DB, c *gin.Context) (store.Product, error) {
 		productID = c.Param("slug")
 	}
 
-	var product store.Product
-	if err := db.Where("id = ?", productID).First(&product).Error; err == nil {
-		return product, nil
-	}
-
-	if productID != "" {
-		if err := db.Where("slug = ?", productID).First(&product).Error; err == nil {
-			return product, nil
-		}
-	}
-
-	return store.Product{}, gorm.ErrRecordNotFound
+	return store.FindProductByIDOrSlug(db, productID)
 }
 
 func loadProvisioningProfilesByVariantReleases(db *gorm.DB, releaseMap map[string][]store.Release) map[string]store.ProvisioningProfile {
@@ -330,5 +319,5 @@ func productIconURL(product store.Product, primary string) string {
 	if product.LegacyAppID != nil && *product.LegacyAppID != "" {
 		return primary + "/icon/" + *product.LegacyAppID
 	}
-	return ""
+	return primary + "/icon/default.svg"
 }

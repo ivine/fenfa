@@ -11,6 +11,13 @@ import (
 	"github.com/openprx/fenfa/internal/store"
 )
 
+const defaultIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#46d7d4"/><path d="M34 28h64v18H54v16h36v18H54v20H34z" fill="#102c2b"/></svg>`
+
+func DefaultIcon(c *gin.Context) {
+	c.Header("Cache-Control", "public, max-age=86400")
+	c.Data(http.StatusOK, "image/svg+xml", []byte(defaultIconSVG))
+}
+
 // AppIcon serves the app icon as PNG under /icon/:appID.png
 func AppIcon(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {

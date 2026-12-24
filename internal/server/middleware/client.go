@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/openprx/fenfa/internal/clientauth"
 	"github.com/openprx/fenfa/internal/config"
+	"github.com/openprx/fenfa/internal/sourcecatalog"
 	"github.com/openprx/fenfa/internal/store"
 	"gorm.io/gorm"
 )
@@ -94,7 +95,7 @@ func (a *ClientAccess) RequireAPI() gin.HandlerFunc {
 	}
 }
 
-func (a *ClientAccess) RequireDownload() gin.HandlerFunc {
+func (a *ClientAccess) RequireManifest() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		clientNoStore(c)
 		if !a.authenticated(c) && !a.access.Valid(c.Query("access_token"), clientauth.DownloadScope, c.Param("releaseID")) {
@@ -104,6 +105,72 @@ func (a *ClientAccess) RequireDownload() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+func (a *ClientAccess) RequireDownload() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		clientNoStore(c)
+		if !a.authenticated(c) && !a.access.Valid(c.Query("access_token"), clientauth.DownloadScope, c.Param("releaseID")) && !a.validSubscriptionDownload(c) {
+			c.Redirect(http.StatusSeeOther, "/catalog")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func (a *ClientAccess) RequireSource() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		clientNoStore(c)
+		resourceID := ""
+		if c.Param("productID") != "" {
+			if product, err := store.FindProductByIDOrSlug(a.db, c.Param("productID")); err == nil {
+				resourceID = product.ID
+			}
+		}
+		if !a.validSubscriptionResource(c, resourceID) {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"ok": false, "error": gin.H{"code": "SUBSCRIPTION_REQUIRED", "message": "valid subscription token required"}})
+			return
+		}
+		c.Next()
+	}
+}
+
+func (a *ClientAccess) RequireSubscriptionResource(resourceType string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		clientNoStore(c)
+		resourceID := ""
+		switch resourceType {
+		case "product":
+			resourceID = c.Param("productID")
+		case "app":
+			var app store.App
+			if err := a.db.Where("id = ?", c.Param("appID")).First(&app).Error; err == nil {
+				var product store.Product
+				if err := a.db.Where("legacy_app_id = ?", app.ID).First(&product).Error; err == nil {
+					resourceID = product.ID
+				}
+			}
+		}
+		if !a.authenticated(c) && !a.validSubscriptionResource(c, resourceID) {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"ok": false, "error": gin.H{"code": "CLIENT_LOGIN_REQUIRED", "message": "client login required"}})
+			return
+		}
+		c.Next()
+	}
+}
+
+func (a *ClientAccess) validSubscriptionDownload(c *gin.Context) bool {
+	productID := sourcecatalog.ReleaseProductID(a.db, c.Param("releaseID"))
+	return productID != "" && a.validSubscriptionResource(c, productID)
+}
+
+func (a *ClientAccess) validSubscriptionResource(c *gin.Context, resourceID string) bool {
+	if !a.access.Enabled() {
+		return true
+	}
+	token := c.Query("subscription_token")
+	return a.access.Valid(token, clientauth.SubscriptionScope, "") || resourceID != "" && a.access.Valid(token, clientauth.SubscriptionScope, resourceID)
 }
 
 // iOS sends the callback outside Safari, so authorization follows the issued nonce.

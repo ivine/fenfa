@@ -301,7 +301,7 @@ func TestClientUDIDCallbackUsesAuthorizedProfileNonce(t *testing.T) {
 func TestClientPasswordOptionalAndLoginRateLimited(t *testing.T) {
 	t.Run("optional password", func(t *testing.T) {
 		g, _, _ := clientTestSetup(t, "")
-		for _, path := range []string{"/api/products", "/products/prd_client", "/d/rel_ios"} {
+		for _, path := range []string{"/api/products", "/products/prd_client", "/d/rel_ios", "/d/rel_windows"} {
 			if w := clientRequest(g, "GET", path, "", nil); w.Code != http.StatusOK {
 				t.Fatalf("public mode %s: %d", path, w.Code)
 			}

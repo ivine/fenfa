@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/openprx/fenfa/internal/clientauth"
 	"github.com/openprx/fenfa/internal/config"
 	"github.com/openprx/fenfa/internal/server/handlers"
 	"github.com/openprx/fenfa/internal/server/middleware"
@@ -16,6 +17,10 @@ func RegisterRoutes(g *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	g.GET("/api/client/session", client.Session)
 	g.POST("/api/client/login", client.Login)
 	g.POST("/api/client/logout", client.Logout)
+	g.POST("/api/client/subscription", client.RequireAPI(), handlers.IssueSubscription(clientauth.New(db, cfg.Auth.ClientPassword), db, cfg))
+	g.POST("/api/products/:productID/subscription", client.RequireAPI(), handlers.IssueSubscription(clientauth.New(db, cfg.Auth.ClientPassword), db, cfg))
+	g.GET("/source.json", client.RequireSource(), handlers.AltStoreSource(db, cfg))
+	g.GET("/products/:productID/source.json", client.RequireSource(), handlers.AltStoreSource(db, cfg))
 	// Static served in main, still ok to keep here if needed
 	g.GET("/healthz", handlers.Healthz(db))
 
@@ -38,10 +43,11 @@ func RegisterRoutes(g *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	g.GET("/api/apps/:appID", client.RequireAPI(), handlers.AppDetailJSON(db, cfg))
 	g.GET("/api/products/:productID", client.RequireAPI(), handlers.ProductDetailJSON(db, cfg))
 	g.GET("/api/products/slug/:slug", client.RequireAPI(), handlers.ProductDetailJSON(db, cfg))
-	g.GET("/icon/:appID", client.RequireAPI(), handlers.AppIcon(db))
-	g.GET("/icon/products/:productID", client.RequireAPI(), handlers.ProductIcon(db))
+	g.GET("/icon/default.svg", handlers.DefaultIcon)
+	g.GET("/icon/:appID", client.RequireSubscriptionResource("app"), handlers.AppIcon(db))
+	g.GET("/icon/products/:productID", client.RequireSubscriptionResource("product"), handlers.ProductIcon(db))
 
-	g.GET("/ios/:releaseID/manifest.plist", client.RequireDownload(), handlers.IOSManifest(db, cfg))
+	g.GET("/ios/:releaseID/manifest.plist", client.RequireManifest(), handlers.IOSManifest(db, cfg))
 	g.GET("/d/:releaseID", client.RequireDownload(), handlers.Download(db))
 
 	// Public event ingestion (client-side)
@@ -107,6 +113,7 @@ func RegisterRoutes(g *gin.Engine, db *gorm.DB, cfg *config.Config) {
 	// System settings
 	admin.GET("/api/settings", handlers.GetSystemSettings(db))
 	admin.PUT("/api/settings", handlers.UpdateSystemSettings(db))
+	admin.POST("/api/client-subscription/reset", handlers.ResetSubscriptions(db))
 
 	// Upload config (for frontend to know upload endpoint)
 	admin.GET("/api/upload-config", handlers.GetUploadConfig(db))

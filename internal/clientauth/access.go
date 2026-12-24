@@ -13,11 +13,13 @@ import (
 )
 
 const (
-	CookieName       = "fenfa_client_session"
-	SessionLifetime  = 7 * 24 * time.Hour
-	DownloadLifetime = time.Hour
-	SessionScope     = "session"
-	DownloadScope    = "download"
+	CookieName           = "fenfa_client_session"
+	SessionLifetime      = 7 * 24 * time.Hour
+	DownloadLifetime     = time.Hour
+	SubscriptionLifetime = 365 * 24 * time.Hour
+	SessionScope         = "session"
+	DownloadScope        = "download"
+	SubscriptionScope    = "subscription"
 )
 
 type Access struct {
@@ -78,6 +80,14 @@ func (a *Access) RevokeSession(token string) error {
 
 // WithToken adds a release-scoped capability for downloads outside the browser session.
 func WithToken(rawURL, token string) string {
+	return withQueryToken(rawURL, "access_token", token)
+}
+
+func WithSubscriptionToken(rawURL, token string) string {
+	return withQueryToken(rawURL, "subscription_token", token)
+}
+
+func withQueryToken(rawURL, key, token string) string {
 	if token == "" {
 		return rawURL
 	}
@@ -85,5 +95,5 @@ func WithToken(rawURL, token string) string {
 	if parsed, err := url.Parse(rawURL); err == nil && parsed.RawQuery != "" {
 		separator = "&"
 	}
-	return rawURL + separator + "access_token=" + url.QueryEscape(token)
+	return rawURL + separator + key + "=" + url.QueryEscape(token)
 }
