@@ -20,14 +20,18 @@ type testAltStoreSource struct {
 	Name    string `json:"name"`
 	IconURL string `json:"iconURL"`
 	Apps    []struct {
-		Name             string `json:"name"`
-		BundleIdentifier string `json:"bundleIdentifier"`
-		IconURL          string `json:"iconURL"`
-		Versions         []struct {
-			Version      string `json:"version"`
-			BuildVersion string `json:"buildVersion"`
-			Date         string `json:"date"`
-			DownloadURL  string `json:"downloadURL"`
+		Name                 string `json:"name"`
+		BundleIdentifier     string `json:"bundleIdentifier"`
+		Subtitle             string `json:"subtitle"`
+		LocalizedDescription string `json:"localizedDescription"`
+		IconURL              string `json:"iconURL"`
+		Versions             []struct {
+			Version              string `json:"version"`
+			BuildVersion         string `json:"buildVersion"`
+			BuildNumber          string `json:"buildNumber"`
+			Date                 string `json:"date"`
+			LocalizedDescription string `json:"localizedDescription"`
+			DownloadURL          string `json:"downloadURL"`
 		} `json:"versions"`
 	} `json:"apps"`
 	News []any `json:"news"`
@@ -84,7 +88,7 @@ func TestAltStoreSourcesOnlyContainLatestDownloadablePublishedIOSReleases(t *tes
 			t.Fatalf("unexpected apps at %s: %+v", path, source.Apps)
 		}
 		version := source.Apps[0].Versions[0]
-		if version.Version != "2.0" || version.BuildVersion != "20" || version.DownloadURL != "https://downloads.example.com/d/rel_ios_latest" || version.Date == "" {
+		if version.Version != "2.0" || version.BuildVersion != "20" || version.BuildNumber != "20" || version.DownloadURL != "https://downloads.example.com/d/rel_ios_latest" || version.Date == "" {
 			t.Fatalf("unexpected version: %+v", version)
 		}
 		if source.News == nil {
@@ -96,6 +100,96 @@ func TestAltStoreSourcesOnlyContainLatestDownloadablePublishedIOSReleases(t *tes
 		icon := clientRequest(g, http.MethodGet, source.IconURL, "", nil)
 		if icon.Code != http.StatusOK || icon.Header().Get("Content-Type") != "image/svg+xml" {
 			t.Fatalf("default icon unavailable: %d %s", icon.Code, icon.Header().Get("Content-Type"))
+		}
+	}
+}
+
+func TestAltStoreSourcesDescribeLatestBuildAndFallBackWithoutChangelog(t *testing.T) {
+	g, db, _ := clientTestSetup(t, "test-client-password")
+	cookie := clientLogin(t, g)
+	const productDescription = "产品介绍"
+	if err := db.Model(&store.Product{}).Where("id = ?", "prd_client").Update("description", productDescription).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&store.Release{}).Where("id = ?", "rel_ios").Update("created_at", time.Now()).Error; err != nil {
+		t.Fatal(err)
+	}
+	latestPath := filepath.Join(t.TempDir(), "build-36.ipa")
+	if err := os.WriteFile(latestPath, []byte("build 36"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const changelog = "\n  优化压缩面板及撤销功能  \n保留第二行完整说明\n"
+	latest := store.Release{
+		ID: "rel_ios_build_36", VariantID: "var_ios", Version: "1.0", Build: 36,
+		Changelog: changelog, FileExt: "ipa", StoragePath: latestPath,
+		CreatedAt: time.Now().Add(time.Hour),
+	}
+	if err := db.Create(&latest).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name            string
+		subscriptionAPI string
+		sourcePath      string
+	}{
+		{name: "global", subscriptionAPI: "/api/client/subscription", sourcePath: "/source.json"},
+		{name: "product", subscriptionAPI: "/api/products/client-product/subscription", sourcePath: "/products/client-product/source.json"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			token := issueTestSubscription(t, g, test.subscriptionAPI, cookie)
+			sourceURL := test.sourcePath + "?subscription_token=" + url.QueryEscape(token)
+			response := clientRequest(g, http.MethodGet, sourceURL, "", nil)
+			if response.Code != http.StatusOK {
+				t.Fatalf("source subscription rejected: %d %s", response.Code, response.Body.String())
+			}
+			source := decodeAltStoreSource(t, response.Body.Bytes())
+			if len(source.Apps) != 1 || len(source.Apps[0].Versions) != 1 {
+				t.Fatalf("unexpected source: %+v", source)
+			}
+			app := source.Apps[0]
+			version := app.Versions[0]
+			if version.Version != "1.0" || version.BuildVersion != "36" || version.BuildNumber != "36" {
+				t.Fatalf("latest same-version build not selected: %+v", version)
+			}
+			if app.Subtitle != "Build 36 · 优化压缩面板及撤销功能" {
+				t.Fatalf("unexpected subtitle: %q", app.Subtitle)
+			}
+			if want := productDescription + "\n\n最新更新：\n" + changelog; app.LocalizedDescription != want {
+				t.Fatalf("unexpected app description: %q", app.LocalizedDescription)
+			}
+			if version.LocalizedDescription != changelog {
+				t.Fatalf("version changelog was not preserved: %q", version.LocalizedDescription)
+			}
+			if parsed, err := url.Parse(version.DownloadURL); err != nil || parsed.Query().Get("subscription_token") != token {
+				t.Fatalf("invalid subscription download URL: %s", version.DownloadURL)
+			}
+			if download := clientRequest(g, http.MethodGet, version.DownloadURL, "", nil); download.Code != http.StatusOK {
+				t.Fatalf("subscription download rejected: %d %s", download.Code, download.Body.String())
+			}
+		})
+	}
+
+	if err := db.Model(&store.Release{}).Where("id = ?", latest.ID).Update("changelog", " \n\t\n ").Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		path            string
+		subscriptionAPI string
+	}{
+		{path: "/source.json", subscriptionAPI: "/api/client/subscription"},
+		{path: "/products/client-product/source.json", subscriptionAPI: "/api/products/client-product/subscription"},
+	} {
+		token := issueTestSubscription(t, g, test.subscriptionAPI, cookie)
+		path := test.path + "?subscription_token=" + url.QueryEscape(token)
+		response := clientRequest(g, http.MethodGet, path, "", nil)
+		if response.Code != http.StatusOK {
+			t.Fatalf("fallback source rejected at %s: %d %s", test.path, response.Code, response.Body.String())
+		}
+		source := decodeAltStoreSource(t, response.Body.Bytes())
+		app := source.Apps[0]
+		if app.Subtitle != productDescription || app.LocalizedDescription != productDescription || app.Versions[0].LocalizedDescription != productDescription {
+			t.Fatalf("blank changelog did not fall back at %s: %+v", test.path, app)
 		}
 	}
 }
