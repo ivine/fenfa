@@ -38,6 +38,18 @@ A temporary link remains usable until its one-hour expiry, including after signi
 
 Protection applies to requests served by Fenfa. With S3/R2 storage, downloads redirect to the configured public object URL; access to a known storage URL is controlled by the storage configuration rather than the Fenfa client session.
 
+## LiveContainer and AltStore-compatible sources
+
+`GET /source.json` returns a dynamic AltStore-compatible source containing the latest downloadable IPA for every published iOS variant. `GET /products/<slug>/source.json` limits the source to one product. Non-iOS platforms, unpublished products and variants, unavailable files, and releases without a bundle identifier are excluded. Source JSON, icons, and download links are generated on every request, so publishing a newer build updates the source without changing its URL.
+
+In public mode, add `https://dist.example.com/source.json` or the product source URL directly in LiveContainer. The catalog and iOS product pages provide copy buttons. The product page keeps OTA installation and also offers IPA download and direct-link copying.
+
+In password mode, the copy action uses the authenticated browser session to issue a separate subscription token. The returned source URL includes that token as `subscription_token`; icons and IPA URLs inherit it, so LiveContainer does not need cookies. Global tokens can access every published source resource, while product tokens are restricted to that product. They cannot access the catalog, product APIs, UDID endpoints, OTA manifests, upload APIs, or admin APIs.
+
+Subscription tokens expire after 365 days. Their expiration date is shown after copying. Each copy action issues a new token; tokens are kept only in the copied URL and are not stored in browser storage. An administrator can revoke all outstanding subscription tokens from **Settings → LiveContainer subscriptions**. Resetting subscriptions does not revoke browser sessions or one-hour download grants. Changing the client password also invalidates subscription tokens.
+
+The IPA copy button on a password-protected product page uses the existing release-scoped, one-hour download grant, not the long-lived subscription token.
+
 ## Login API
 
 | Method and path | Purpose |

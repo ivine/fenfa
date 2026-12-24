@@ -78,6 +78,8 @@ Request → Gin Router → Auth Middleware → Handler → GORM → SQLite
 - `GET /products/:slug` — download page
 - `GET /d/:releaseID` — file download
 - `GET /ios/:releaseID/manifest.plist` — iOS manifest
+- `GET /source.json` — global LiveContainer/AltStore source (subscription token when protected)
+- `GET /products/:slug/source.json` — product LiveContainer/AltStore source (subscription token when protected)
 - `GET/POST /udid/*` — device binding
 
 ### Protected routes (token auth)

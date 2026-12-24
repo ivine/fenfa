@@ -61,6 +61,50 @@ GET /healthz
 
 Returns `{"ok": true}` if the server is running.
 
+### LiveContainer / AltStore sources
+
+```
+GET /source.json
+GET /products/:slug/source.json
+```
+
+The global source includes every published product; the product source includes only the requested product. Each published iOS variant contributes its newest downloadable IPA. Responses follow the AltStore source format, including `apps`, `news`, app metadata, `versions`, `downloadURL`, `iconURL`, and `appPermissions`. Empty sources return `apps: []` and `news: []`.
+
+When client password protection is enabled, these endpoints require `subscription_token`. Issue one from an authenticated browser session:
+
+```
+POST /api/client/subscription
+Content-Type: application/json
+{}
+
+POST /api/products/:productID/subscription
+Content-Type: application/json
+{}
+```
+
+The product endpoint accepts either a product ID or slug. Both return:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "token": "...",
+    "source_url": "https://dist.example.com/source.json?subscription_token=...",
+    "expires_at": "2027-12-24T12:00:00Z"
+  }
+}
+```
+
+Subscription tokens last 365 days. Global tokens authorize source JSON, product icons, and IPA downloads across published products. Product tokens authorize the same resource types for one product only. They do not authorize browser APIs, OTA manifests, UDID operations, uploads, or admin endpoints. Revoke every subscription without affecting sessions or download grants:
+
+```
+POST /admin/api/client-subscription/reset
+Content-Type: application/json
+{}
+```
+
+The response reports the number of revoked tokens in `data.revoked`. In public mode, source URLs work without a token and the subscription endpoints return an unauthenticated source URL.
+
 ## Upload
 
 ### Standard Upload

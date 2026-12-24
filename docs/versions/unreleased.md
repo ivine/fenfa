@@ -1,5 +1,9 @@
 # 未发布
 
+- [x] 新增 LiveContainer 兼容的全局与单产品 AltStore 动态源，仅包含已发布产品的最新可下载 iOS IPA。
+- [x] 密码模式支持独立 365 天订阅令牌、全局/单产品范围限制、源内无 Cookie 图标与 IPA 下载，以及后台全部撤销重置。
+- [x] 前台目录支持复制全局源，iOS 产品页保留 OTA 并新增 IPA 下载、直链复制和 LiveContainer 源复制，支持中英文、移动端、复制失败回退及有效期提示。
+
 - [x] 内网后台免登录，上传和解析保留 Token 校验；上传页面和弹窗提供独立 Token 输入。
 - 验证：git diff --check、前台和后台 npm run build、go test ./internal/server/... 均通过。
 
