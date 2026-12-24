@@ -185,6 +185,14 @@
         </div>
       </div>
 
+      <div class="card section-card">
+        <h2 class="card-title">{{ t.subscription.title }}</h2>
+        <p class="card-subtitle">{{ t.subscription.subtitle }}</p>
+        <button type="button" class="btn-secondary" :disabled="resettingSubscriptions" @click="resetSubscriptions">
+          {{ resettingSubscriptions ? t.subscription.resetting : t.subscription.reset }}
+        </button>
+      </div>
+
       <!-- Single Save Button -->
       <div class="save-bar">
         <div v-if="lastUpdated" class="info-text">
@@ -255,6 +263,30 @@ const appleStatus = reactive({
 })
 
 const testingConnection = ref(false)
+const resettingSubscriptions = ref(false)
+
+async function resetSubscriptions() {
+  if (resettingSubscriptions.value || !window.confirm(t.value.subscription.resetConfirm)) return
+  resettingSubscriptions.value = true
+  try {
+    const res = await fetch('/admin/api/client-subscription/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token.value },
+      body: '{}'
+    })
+    if (onAuthError(res)) return
+    const data = await res.json()
+    if (!res.ok || !data.ok) {
+      toast.error(t.value.subscription.resetFailed)
+      return
+    }
+    toast.success(t.value.subscription.resetSuccess.replace('{count}', String(data.data?.revoked ?? 0)))
+  } catch {
+    toast.error(t.value.subscription.resetFailed)
+  } finally {
+    resettingSubscriptions.value = false
+  }
+}
 
 function isValidDomain(domain: string): boolean {
   if (!domain) return false

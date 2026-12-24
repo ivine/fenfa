@@ -397,6 +397,16 @@ export default {
     lastUpdated: '最后更新'
   },
 
+  subscription: {
+    title: 'LiveContainer 订阅',
+    subtitle: '撤销并重置所有客户端订阅令牌。已分享的源、图标和 IPA 链接将立即失效；登录会话、一小时下载授权和管理权限不受影响。',
+    reset: '撤销并重置全部订阅',
+    resetting: '正在重置...',
+    resetConfirm: '确定撤销所有 LiveContainer 订阅令牌吗？用户需要重新复制源地址。',
+    resetSuccess: '已撤销 {count} 个订阅令牌',
+    resetFailed: '重置订阅失败'
+  },
+
   storage: {
     title: '存储配置',
     subtitle: '配置应用文件的存储方式和上传通道',

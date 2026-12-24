@@ -35,6 +35,7 @@ const translations = {
       install: '安装',
       installing: '正在安装...',
       download: '下载',
+      downloadIPA: '下载 IPA',
       downloadUDIDProfile: '下载 UDID 采集描述文件',
       scan: '扫码安装',
       unavailable: '暂不可用'
@@ -61,6 +62,22 @@ const translations = {
       architecture: '架构',
       channel: '渠道',
       downloads: '下载次数'
+    },
+    source: {
+      globalDescription: '复制包含全部已发布 iOS 最新版本的 AltStore 兼容源，在 LiveContainer 中添加后即可安装。',
+      productDescription: '将此产品的 AltStore 兼容源添加到 LiveContainer，或复制当前 IPA 直链。',
+      copyGlobal: '复制全局 LiveContainer 源',
+      copyProduct: '复制 LiveContainer 源',
+      copyIPA: '复制 IPA 直链',
+      copying: '正在获取...',
+      copied: '已复制',
+      copyFailed: '复制失败，请重试',
+      manualCopy: '也可选中下方链接并手动复制。',
+      validUntil: '订阅链接有效期至',
+      ipaExpiry: '密码模式下的 IPA 直链有效期为一小时。',
+      globalURL: '全局 LiveContainer 源地址',
+      productURL: '产品 LiveContainer 源地址',
+      ipaURL: 'IPA 直链'
     },
     variant: {
       version: '版本',
@@ -106,6 +123,7 @@ const translations = {
       install: 'Install',
       installing: 'Installing...',
       download: 'Download',
+      downloadIPA: 'Download IPA',
       downloadUDIDProfile: 'Download UDID collection profile',
       scan: 'Scan to install',
       unavailable: 'Unavailable'
@@ -132,6 +150,22 @@ const translations = {
       architecture: 'Architecture',
       channel: 'Channel',
       downloads: 'Downloads'
+    },
+    source: {
+      globalDescription: 'Copy an AltStore-compatible source with the latest published iOS releases, then add it in LiveContainer.',
+      productDescription: 'Add this product’s AltStore-compatible source to LiveContainer, or copy the current IPA link.',
+      copyGlobal: 'Copy global LiveContainer source',
+      copyProduct: 'Copy LiveContainer source',
+      copyIPA: 'Copy IPA link',
+      copying: 'Preparing...',
+      copied: 'Copied',
+      copyFailed: 'Couldn’t copy. Try again',
+      manualCopy: 'You can also select and copy the link below.',
+      validUntil: 'Subscription link valid until',
+      ipaExpiry: 'In password mode, IPA links expire after one hour.',
+      globalURL: 'Global LiveContainer source URL',
+      productURL: 'Product LiveContainer source URL',
+      ipaURL: 'IPA direct link'
     },
     variant: {
       version: 'Version',

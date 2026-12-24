@@ -397,6 +397,16 @@ export default {
     lastUpdated: 'Last updated'
   },
 
+  subscription: {
+    title: 'LiveContainer subscriptions',
+    subtitle: 'Revoke and reset every client subscription token. Shared source, icon, and IPA links stop working immediately; sign-in sessions, one-hour download grants, and admin access are unaffected.',
+    reset: 'Revoke and reset all subscriptions',
+    resetting: 'Resetting...',
+    resetConfirm: 'Revoke every LiveContainer subscription token? Users will need to copy their source URLs again.',
+    resetSuccess: 'Revoked {count} subscription tokens',
+    resetFailed: 'Failed to reset subscriptions'
+  },
+
   storage: {
     title: 'Storage Configuration',
     subtitle: 'Configure file storage and upload channel',

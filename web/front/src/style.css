@@ -296,6 +296,12 @@ dd {
   display: flex;
 }
 
+.sf-glass-button-secondary {
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 15px;
+  text-decoration: none;
+}
+
 .sf-glass-button-compact {
   width: auto;
   height: 44px;
@@ -565,6 +571,55 @@ dd {
   height: 132px;
   border-radius: 12px;
   background: #fff;
+}
+
+/* LiveContainer sources */
+
+.sf-source-section {
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.sf-source-description {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sf-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+
+.sf-source-button {
+  margin: 16px 0 12px;
+}
+
+.sf-copy-error {
+  margin-top: 10px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.sf-copy-value {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--elevated);
+  color: var(--foreground-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.sf-copy-value:focus {
+  border-color: var(--teal);
 }
 
 /* States */

@@ -2,6 +2,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from './i18n'
 import { platformLabel } from './platform'
 import { defaultTint, icons } from './chrome'
+import { copyText } from './clipboard'
 
 interface CatalogProduct {
   id: string
@@ -23,6 +24,54 @@ export default {
     const password = ref('')
     const submitting = ref(false)
     const loginError = ref('')
+    const copyingSource = ref(false)
+    const sourceCopyState = ref('')
+    const sourceCopyValue = ref('')
+    const sourceExpiresAt = ref('')
+
+    async function copyGlobalSource() {
+      if (copyingSource.value) return
+      copyingSource.value = true
+      sourceCopyState.value = ''
+      sourceCopyValue.value = ''
+      sourceExpiresAt.value = ''
+      try {
+        let sourceURL = `${location.origin}/source.json`
+        if (authEnabled.value) {
+          const response = await fetch('/api/client/subscription', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          })
+          const payload = await response.json()
+          if (response.status === 401) {
+            needsLogin.value = true
+            products.value = []
+            return
+          }
+          if (!response.ok || !payload.ok) throw new Error('subscription unavailable')
+          sourceURL = payload.data.source_url
+          sourceExpiresAt.value = payload.data.expires_at
+        }
+        sourceCopyState.value = await copyText(sourceURL) ? 'copied' : 'failed'
+        if (sourceCopyState.value === 'failed') sourceCopyValue.value = sourceURL
+      } catch {
+        sourceCopyState.value = 'failed'
+      } finally {
+        copyingSource.value = false
+      }
+    }
+
+    function sourceCopyLabel() {
+      if (copyingSource.value) return t.value.source.copying
+      if (sourceCopyState.value === 'copied') return t.value.source.copied
+      if (sourceCopyState.value === 'failed') return t.value.source.copyFailed
+      return t.value.source.copyGlobal
+    }
+
+    function formatExpiry(value: string) {
+      return new Date(value).toLocaleDateString()
+    }
 
     async function openCatalog() {
       const query = new URLSearchParams(location.search)
@@ -133,7 +182,8 @@ export default {
     }
 
     return { t, loading, error, products, platformList, initialize, icons, defaultTint,
-      authEnabled, needsLogin, password, submitting, loginError, login, logout }
+      authEnabled, needsLogin, password, submitting, loginError, login, logout,
+      copyingSource, sourceCopyState, sourceCopyValue, sourceExpiresAt, copyGlobalSource, sourceCopyLabel, formatExpiry }
   },
   template: /* html */ `
     <div class="sf-page">
@@ -183,6 +233,14 @@ export default {
             </a>
           </li>
         </ul>
+        <section v-if="!needsLogin" class="sf-section sf-source-section">
+          <h2>LiveContainer</h2>
+          <p class="sf-source-description">{{ t.source.globalDescription }}</p>
+          <button type="button" class="sf-glass-button sf-glass-button-compact sf-source-button" :disabled="copyingSource" @click="copyGlobalSource">{{ sourceCopyLabel() }}</button>
+          <p v-if="sourceExpiresAt" class="sf-hint">{{ t.source.validUntil }} {{ formatExpiry(sourceExpiresAt) }}</p>
+          <p v-if="sourceCopyState === 'failed'" class="sf-copy-error" role="alert">{{ t.source.manualCopy }}</p>
+          <input v-if="sourceCopyValue" class="sf-copy-value" :value="sourceCopyValue" readonly :aria-label="t.source.globalURL" @focus="$event.target.select()" />
+        </section>
       </main>
     </div>`
 }

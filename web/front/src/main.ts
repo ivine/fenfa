@@ -4,6 +4,7 @@ import { useI18n } from './i18n'
 import HomePage from './HomePage'
 import { platformLabel } from './platform'
 import { defaultTint, icons, sampleIconTint } from './chrome'
+import { copyText } from './clipboard'
 import './style.css'
 
 type Platform = 'ios' | 'android' | 'macos' | 'windows' | 'linux'
@@ -76,6 +77,10 @@ const App = {
     const heroTint = ref(defaultTint)
     const isIOSNonSafari = clientPlatform === 'ios' && /crios|fxios|edgios|opios|gsa\/|instagram|fban|fbav|line\/|micromessenger/i.test(navigator.userAgent)
     const resourceID = pathParts[1] || ''
+    const copyState = reactive({ ipa: '', source: '' })
+    const copyValues = reactive({ ipa: '', source: '' })
+    const copyingSource = ref(false)
+    const sourceExpiresAt = ref('')
     let refreshInFlight: Promise<void> | null = null
 
     const sortedVariants = computed(() => {
@@ -319,6 +324,58 @@ const App = {
       return new Date(dateStr).toLocaleString(locale())
     }
 
+    async function copyIPA() {
+      const value = currentRelease.value?.actions.download || ''
+      if (!value) return
+      copyValues.ipa = ''
+      copyState.ipa = await copyText(value) ? 'copied' : 'failed'
+      if (copyState.ipa === 'failed') copyValues.ipa = value
+    }
+
+    async function copyLiveContainerSource() {
+      if (copyingSource.value || !productData.value) return
+      copyingSource.value = true
+      copyState.source = ''
+      copyValues.source = ''
+      sourceExpiresAt.value = ''
+      try {
+        const productKey = productData.value.product.slug || productData.value.product.id
+        let sourceURL = `${location.origin}/products/${encodeURIComponent(productKey)}/source.json`
+        if (currentRelease.value?.actions.download?.includes('access_token=')) {
+          const response = await fetch(`/api/products/${encodeURIComponent(productKey)}/subscription`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          })
+          const payload = await response.json()
+          if (response.status === 401) {
+            location.replace(`/catalog?product=${encodeURIComponent(resourceID)}`)
+            return
+          }
+          if (!response.ok || !payload.ok) throw new Error('subscription unavailable')
+          sourceURL = payload.data.source_url
+          sourceExpiresAt.value = payload.data.expires_at
+        }
+        copyState.source = await copyText(sourceURL) ? 'copied' : 'failed'
+        if (copyState.source === 'failed') copyValues.source = sourceURL
+      } catch {
+        copyState.source = 'failed'
+      } finally {
+        copyingSource.value = false
+      }
+    }
+
+    function copyLabel(kind: 'ipa' | 'source') {
+      if (kind === 'source' && copyingSource.value) return t.value.source.copying
+      if (copyState[kind] === 'copied') return t.value.source.copied
+      if (copyState[kind] === 'failed') return t.value.source.copyFailed
+      return kind === 'ipa' ? t.value.source.copyIPA : t.value.source.copyProduct
+    }
+
+    function formatExpiry(value: string) {
+      return new Date(value).toLocaleDateString(locale())
+    }
+
     function formatSize(bytes?: number) {
       if (!bytes || bytes <= 0) return ''
       if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -361,10 +418,17 @@ const App = {
     return {
       currentRelease,
       currentVariant,
+      copyIPA,
+      copyLabel,
+      copyLiveContainerSource,
+      copyState,
+      copyValues,
+      copyingSource,
       error,
       formatClock,
       formatDay,
       formatFullDate,
+      formatExpiry,
       formatSize,
       formatTime,
       getVariantAction,
@@ -380,6 +444,7 @@ const App = {
       selectVariant,
       showingLatest,
       sortedVariants,
+      sourceExpiresAt,
       t,
       trackAction,
       udidProfileURL,
@@ -438,6 +503,12 @@ const App = {
             <span v-html="icons.download"></span>
             {{ getVariantAction(currentVariant, currentRelease).label }}
           </button>
+          <a
+            v-if="currentVariant.platform === 'ios' && currentRelease"
+            class="sf-glass-button sf-glass-button-secondary"
+            :href="currentRelease.actions.download"
+            @click="trackAction(currentVariant, currentRelease, currentRelease.actions.download)"
+          >{{ t.actions.downloadIPA }}</a>
           <p v-if="currentVariant.platform === 'ios' && isIOSNonSafari" class="sf-hint">{{ t.variant.safariHint }}</p>
         </div>
       </section>
@@ -472,6 +543,20 @@ const App = {
             </div>
           </dl>
         </div>
+
+        <section v-if="currentVariant.platform === 'ios'" class="sf-section sf-source-section">
+          <h2>LiveContainer</h2>
+          <p class="sf-source-description">{{ t.source.productDescription }}</p>
+          <div class="sf-source-actions">
+            <button type="button" class="sf-pill-button" @click="copyIPA">{{ copyLabel('ipa') }}</button>
+            <button type="button" class="sf-pill-button" :disabled="copyingSource" @click="copyLiveContainerSource">{{ copyLabel('source') }}</button>
+          </div>
+          <p v-if="currentRelease.actions.download?.includes('access_token=')" class="sf-hint">{{ t.source.ipaExpiry }}</p>
+          <p v-if="sourceExpiresAt" class="sf-hint">{{ t.source.validUntil }} {{ formatExpiry(sourceExpiresAt) }}</p>
+          <p v-if="copyState.ipa === 'failed' || copyState.source === 'failed'" class="sf-copy-error" role="alert">{{ t.source.manualCopy }}</p>
+          <input v-if="copyValues.ipa" class="sf-copy-value" :value="copyValues.ipa" readonly :aria-label="t.source.ipaURL" @focus="$event.target.select()" />
+          <input v-if="copyValues.source" class="sf-copy-value" :value="copyValues.source" readonly :aria-label="t.source.productURL" @focus="$event.target.select()" />
+        </section>
 
         <section class="sf-section">
           <h2>{{ t.sections.whatsNew }}</h2>
